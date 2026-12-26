@@ -103,9 +103,14 @@ or the newest entry when this is nil, as the source of `page' and
   "Return the Syncery progress data of the current EPUB, or nil."
   (when-let* ((file (etaf-epub-syncery-progress-file)))
     (condition-case nil
-        (json-parse-string (with-temp-buffer
-                             (insert-file-contents file)
-                             (buffer-string)))
+        ;; Some Syncery writers (e.g. the Boox plugin) pad the file with
+        ;; trailing NUL bytes, which `json-parse-string' rejects as trailing
+        ;; content.  Parse from the start of the buffer and ignore anything
+        ;; after the JSON document.
+        (with-temp-buffer
+          (insert-file-contents file)
+          (goto-char (point-min))
+          (json-parse-buffer))
       (json-error
        (etaf-epub-warn (format "Could not parse Syncery progress file %s"
                                file))
